@@ -99,11 +99,6 @@ export async function createInitialHelpMenu(client) {
                 ].join('\n'),
                 inline: false,
             },
-            {
-                name: '\u200B',
-                value: `-# ${botName} is [open source](https://github.com/xncf/Veyron)`,
-                inline: false,
-            },
         ],
     });
 
