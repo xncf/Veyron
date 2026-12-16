@@ -26,7 +26,7 @@ export default {
         }
 
         const ownerMention = interaction.guild.ownerId
-            ? `<@${interaction.guild.ownerId}> New report!`
+            ? `<@${interaction.guild.ownerId}> New report.`
             : 'New report!';
 
         await logEvent({

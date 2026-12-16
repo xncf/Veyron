@@ -20,7 +20,7 @@ export default {
         .addSubcommand((subcommand) =>
             subcommand
                 .setName('channel')
-                .setDescription('Quick-set a log channel without opening the dashboard.')
+                .setDescription('Quick-set a log channel without opening the dashboard!')
                 .addStringOption((option) =>
                     option
                         .setName('destination')
