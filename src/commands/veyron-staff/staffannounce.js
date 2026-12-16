@@ -102,9 +102,9 @@ export default {
 
             const announcementEmbed = successEmbed(title, message)
                 .setFooter({
-                    text: `Veyron Staff Announcement • Posted by ${interaction.user.tag}`,
+                 text: 'A message from the developers of Veyron',
                 })
-                .setTimestamp();
+                 .setTimestamp();
 
             const sentMessage = await channel.send({
                 embeds: [announcementEmbed],
