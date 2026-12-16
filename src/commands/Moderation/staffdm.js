@@ -1,19 +1,17 @@
+
 import {
     SlashCommandBuilder,
-    MessageFlags,
+    PermissionFlagsBits,
 } from 'discord.js';
 
 import { successEmbed } from '../../utils/embeds.js';
 import { logEvent } from '../../utils/moderation.js';
 import { logger } from '../../utils/logger.js';
-import { InteractionHelper } from '../../utils/interactionHelper.js';
-import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
-import { sanitizeInput } from '../../utils/validation.js';
-
+import { sanitizeMarkdown } from '../../utils/validation.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
 
-// Add the Discord IDs of users allowed to use this command.
+// Add Discord IDs of users allowed to use this command.
 const STAFF_WHITELIST = [
     '1075873613686767706',
 ];
@@ -39,8 +37,7 @@ export default {
     category: 'moderation',
 
     async execute(interaction, config, client) {
-
-        // Check whitelist before doing anything else.
+        // Check staff whitelist.
         if (!STAFF_WHITELIST.includes(interaction.user.id)) {
             return await replyUserError(interaction, {
                 type: ErrorTypes.UNKNOWN,
@@ -112,9 +109,9 @@ export default {
                 embeds: [
                     successEmbed(
                         'Staff DM Sent',
-                        `Successfully sent a Veyron Staff message to ${targetUser.tag}.`
-                    )
-                ]
+                        `Successfully sent a Veyron Staff message to ${targetUser.tag}`
+                    ),
+                ],
             });
 
         } catch (error) {
