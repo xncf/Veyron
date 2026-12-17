@@ -30,8 +30,8 @@ export default {
         .addStringOption(option =>
             option
                 .setName('state')
-                .setDescription('Choose the activity type')
-                .setRequired(true)
+                .setDescription('Optional activity type')
+                .setRequired(false)
                 .addChoices(
                     { name: 'Playing', value: 'playing' },
                     { name: 'Watching', value: 'watching' },
@@ -61,19 +61,24 @@ export default {
             const text = interaction.options.getString('text');
 
             botConfig.presence.status = status;
-            botConfig.presence.activities = [{
-                name: text,
-                type: activityTypes[state],
-            }];
+
+            if (state) {
+                botConfig.presence.activities = [{
+                    name: text,
+                    type: activityTypes[state],
+                }];
+            } else {
+                botConfig.presence.activities = [];
+            }
 
             await interaction.client.user.setPresence(botConfig.presence);
 
             logger.info(
-                `Bot status changed by ${interaction.user.tag}: ${status}, ${state}, ${text}`
+                `Bot status changed by ${interaction.user.tag}: ${status}, ${state || 'no activity'}, ${text}`
             );
 
             return await InteractionHelper.safeReply(interaction, {
-                content: `Veyron's status has been updated.\n**Status:** ${status}\n**Activity:** ${state} ${text}`,
+                content: `Veyron's status has been updated.\n**Status:** ${status}\n**Activity:** ${state ? `${state} ${text}` : 'None'}`,
                 flags: MessageFlags.Ephemeral,
             });
 
