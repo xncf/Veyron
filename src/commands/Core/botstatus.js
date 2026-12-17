@@ -3,6 +3,7 @@ import { SlashCommandBuilder, MessageFlags, ActivityType } from 'discord.js';
 import { botConfig, isBotOwner } from '../../config/bot.js';
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
+import { savePresence } from '../../utils/presenceStorage.js';
 
 const activityTypes = {
     playing: ActivityType.Playing,
@@ -72,6 +73,7 @@ export default {
             }
 
             await interaction.client.user.setPresence(botConfig.presence);
+            await savePresence(botConfig.presence);
 
             logger.info(
                 `Bot status changed by ${interaction.user.tag}: ${status}, ${state || 'no activity'}, ${text}`
