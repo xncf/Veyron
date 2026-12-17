@@ -1,4 +1,3 @@
-// permissionGuard.js
 
 import { PermissionFlagsBits } from 'discord.js';
 import { logger } from './logger.js';
@@ -42,7 +41,7 @@ function isModerationCategory(category) {
 }
 
 /**
- * Whether a member holds the guild-configured moderator role (config wizard modRole).
+ * Whether a member holds the guild-configured moderator role.
  * @param {import('discord.js').GuildMember | null | undefined} member
  * @param {object | null | undefined} guildConfig
  * @returns {boolean}
@@ -58,13 +57,17 @@ export function memberHasConfiguredModeratorRole(member, guildConfig) {
 }
 
 /**
- * Whether a member may run a moderation command (native Discord perm or configured modRole).
+ * Whether a member may run a moderation command.
  * @param {import('discord.js').GuildMember | null | undefined} member
  * @param {object | null | undefined} guildConfig
  * @param {bigint | bigint[] | null} [requiredPermissions]
  * @returns {boolean}
  */
-export function memberHasModerationCommandAccess(member, guildConfig, requiredPermissions = null) {
+export function memberHasModerationCommandAccess(
+  member,
+  guildConfig,
+  requiredPermissions = null
+) {
   if (!member) {
     return false;
   }
@@ -77,7 +80,10 @@ export function memberHasModerationCommandAccess(member, guildConfig, requiredPe
     return true;
   }
 
-  if (requiredPermissions != null && member.permissions.has(requiredPermissions)) {
+  if (
+    requiredPermissions != null &&
+    member.permissions.has(requiredPermissions)
+  ) {
     return true;
   }
 
@@ -85,14 +91,17 @@ export function memberHasModerationCommandAccess(member, guildConfig, requiredPe
 }
 
 /**
- * Whether a guild member satisfies a command's default_member_permissions bitfield.
- * Guild owners always pass. Moderation commands also accept the configured modRole.
+ * Whether a guild member satisfies a command's default_member_permissions.
  * @param {import('discord.js').GuildMember | null | undefined} member
  * @param {bigint | null} permissionBitfield
  * @param {{ guildConfig?: object | null, commandCategory?: string | null }} [options]
  * @returns {boolean}
  */
-export function memberMeetsCommandPermissions(member, permissionBitfield, options = {}) {
+export function memberMeetsCommandPermissions(
+  member,
+  permissionBitfield,
+  options = {}
+) {
   if (permissionBitfield == null) {
     return true;
   }
@@ -101,10 +110,17 @@ export function memberMeetsCommandPermissions(member, permissionBitfield, option
     return false;
   }
 
-  const { guildConfig = null, commandCategory = null } = options;
+  const {
+    guildConfig = null,
+    commandCategory = null,
+  } = options;
 
   if (isModerationCategory(commandCategory)) {
-    return memberHasModerationCommandAccess(member, guildConfig, permissionBitfield);
+    return memberHasModerationCommandAccess(
+      member,
+      guildConfig,
+      permissionBitfield
+    );
   }
 
   if (member.guild?.ownerId === member.id) {
@@ -124,14 +140,23 @@ export async function checkModerationPermissions(
   requiredPermissions,
   errorMessage = 'You do not have permission to use this command.'
 ) {
-  if (memberHasModerationCommandAccess(interaction.member, guildConfig, requiredPermissions)) {
+  if (
+    isBotOwner(interaction.user?.id) ||
+    memberHasModerationCommandAccess(
+      interaction.member,
+      guildConfig,
+      requiredPermissions
+    )
+  ) {
     return true;
   }
 
   await replyUserError(interaction, {
     type: ErrorTypes.PERMISSION,
     message: errorMessage,
-    context: { source: 'permissionGuard.checkModerationPermissions' },
+    context: {
+      source: 'permissionGuard.checkModerationPermissions',
+    },
   });
 
   logger.warn('[PERMISSION_DENIED] Moderation command blocked', {
@@ -144,74 +169,106 @@ export async function checkModerationPermissions(
 }
 
 /**
- * Enforce a command's default_member_permissions for prefix (and other non-Discord-gated) invocations.
- * Slash commands are gated by Discord, but prefix commands must mirror the same requirement in code.
- * @returns {Promise<boolean>} true when the member may proceed
+ * Enforce default_member_permissions for prefix and other invocations.
+ * @returns {Promise<boolean>}
  */
-export async function enforceDefaultCommandPermissions(interaction, command, context = {}) {
+export async function enforceDefaultCommandPermissions(
+  interaction,
+  command,
+  context = {}
+) {
+  // Veyron bot owner bypass.
   if (isBotOwner(interaction.user?.id)) {
     return true;
   }
 
   const requiredPermissions = getCommandDefaultPermissions(command?.data);
+
   if (requiredPermissions == null) {
     return true;
   }
 
   const member = interaction.member;
-  if (memberMeetsCommandPermissions(member, requiredPermissions, {
-    guildConfig: context.guildConfig ?? null,
-    commandCategory: command?.category ?? null,
-  })) {
+
+  if (
+    memberMeetsCommandPermissions(member, requiredPermissions, {
+      guildConfig: context.guildConfig ?? null,
+      commandCategory: command?.category ?? null,
+    })
+  ) {
     return true;
   }
 
-  const commandName = command?.data?.name ?? interaction.commandName ?? 'command';
+  const commandName =
+    command?.data?.name ?? interaction.commandName ?? 'command';
+
   await replyUserError(interaction, {
     type: ErrorTypes.PERMISSION,
     message: getBotMessage('noPermission'),
     context: {
-      source: context.source ?? 'permissionGuard.enforceDefaultCommandPermissions',
+      source:
+        context.source ??
+        'permissionGuard.enforceDefaultCommandPermissions',
       commandName,
       requiredPermissions: requiredPermissions.toString(),
     },
   });
 
-  logger.warn('[PERMISSION_DENIED] Prefix command blocked by default_member_permissions', {
-    userId: interaction.user?.id,
-    guildId: interaction.guildId,
-    command: commandName,
-    requiredPermissions: requiredPermissions.toString(),
-  });
+  logger.warn(
+    '[PERMISSION_DENIED] Prefix command blocked by default_member_permissions',
+    {
+      userId: interaction.user?.id,
+      guildId: interaction.guildId,
+      command: commandName,
+      requiredPermissions: requiredPermissions.toString(),
+    }
+  );
 
   return false;
 }
 
 export function isAdmin(member) {
-  if (!member) return false;
+  if (!member) {
+    return false;
+  }
+
   return member.permissions.has(PermissionFlagsBits.Administrator);
 }
 
 export function isModerator(member, guildConfig = null) {
-  if (!member) return false;
+  if (!member) {
+    return false;
+  }
+
   if (memberHasConfiguredModeratorRole(member, guildConfig)) {
     return true;
   }
+
   return member.permissions.has([
     PermissionFlagsBits.Administrator,
-    PermissionFlagsBits.ManageGuild
+    PermissionFlagsBits.ManageGuild,
   ]);
 }
 
 export function hasPermission(member, permissions) {
-  if (!member) return false;
+  if (!member) {
+    return false;
+  }
+
   return member.permissions.has(permissions);
 }
 
 export function botHasPermission(channel, permissions) {
-  if (!channel || !channel.guild) return false;
+  if (!channel || !channel.guild) {
+    return false;
+  }
+
   const botMember = channel.guild.members.me;
-  if (!botMember) return false;
+
+  if (!botMember) {
+    return false;
+  }
+
   return channel.permissionsFor(botMember).has(permissions);
 }
 
@@ -222,16 +279,24 @@ export async function checkUserPermissions(
 ) {
   const member = interaction.member;
 
-  if (!member.permissions.has(requiredPermissions)) {
+  // Veyron bot owner bypass.
+  if (isBotOwner(interaction.user?.id)) {
+    return true;
+  }
+
+  if (!member || !member.permissions.has(requiredPermissions)) {
     await replyUserError(interaction, {
       type: ErrorTypes.PERMISSION,
       message: errorMessage,
-      context: { source: 'permissionGuard.checkUserPermissions' }
+      context: {
+        source: 'permissionGuard.checkUserPermissions',
+      },
     });
 
     logger.warn(
-      `[PERMISSION_DENIED] User ${member.id} attempted command ${interaction.commandName} in guild ${interaction.guildId}`
+      `[PERMISSION_DENIED] User ${interaction.user?.id} attempted command ${interaction.commandName} in guild ${interaction.guildId}`
     );
+
     return false;
   }
 
@@ -249,25 +314,35 @@ export async function checkBotPermissions(
     await replyUserError(interaction, {
       type: ErrorTypes.UNKNOWN,
       message: 'Could not determine channel.',
-      context: { source: 'permissionGuard.checkBotPermissions' }
+      context: {
+        source: 'permissionGuard.checkBotPermissions',
+      },
     });
+
     return false;
   }
 
   const botMember = targetChannel.guild.members.me;
+
   if (!botMember) {
     await replyUserError(interaction, {
       type: ErrorTypes.UNKNOWN,
       message: 'Could not find bot member in this guild.',
-      context: { source: 'permissionGuard.checkBotPermissions' }
+      context: {
+        source: 'permissionGuard.checkBotPermissions',
+      },
     });
+
     return false;
   }
 
   const permissions = targetChannel.permissionsFor(botMember);
   const missingPerms = [];
 
-  const permArray = Array.isArray(requiredPermissions) ? requiredPermissions : [requiredPermissions];
+  const permArray = Array.isArray(requiredPermissions)
+    ? requiredPermissions
+    : [requiredPermissions];
+
   for (const perm of permArray) {
     if (!permissions.has(perm)) {
       missingPerms.push(perm);
@@ -278,12 +353,16 @@ export async function checkBotPermissions(
     await replyUserError(interaction, {
       type: ErrorTypes.PERMISSION,
       message: `I need the following permissions in ${targetChannel}: ${missingPerms.join(', ')}`,
-      context: { source: 'permissionGuard.checkBotPermissions', subtype: 'bot_permission' }
+      context: {
+        source: 'permissionGuard.checkBotPermissions',
+        subtype: 'bot_permission',
+      },
     });
 
     logger.warn(
       `[BOT_PERMISSION_DENIED] Bot missing permissions [${missingPerms.join(', ')}] in channel ${targetChannel.id}`
     );
+
     return false;
   }
 
@@ -291,25 +370,38 @@ export async function checkBotPermissions(
 }
 
 function hashUserId(userId) {
-
   let hash = 0;
+
   for (let i = 0; i < userId.length; i++) {
     const char = userId.charCodeAt(i);
     hash = ((hash << 5) - hash) + char;
     hash = hash & hash;
   }
+
   return Math.abs(hash).toString(16).substring(0, 8);
 }
 
-export function auditPermissionCheck(userId, action, allowed, reason = null) {
-
+export function auditPermissionCheck(
+  userId,
+  action,
+  allowed,
+  reason = null
+) {
   const userHash = hashUserId(userId);
 
   if (allowed) {
-    logger.debug('[PERMISSION_AUDIT] Permission granted', { action, userHash });
+    logger.debug('[PERMISSION_AUDIT] Permission granted', {
+      action,
+      userHash,
+    });
   } else {
     const denyReason = reason || 'insufficient_permissions';
-    logger.warn('[PERMISSION_AUDIT] Permission denied', { action, userHash, reason: denyReason });
+
+    logger.warn('[PERMISSION_AUDIT] Permission denied', {
+      action,
+      userHash,
+      reason: denyReason,
+    });
   }
 }
 
@@ -326,5 +418,5 @@ export default {
   enforceDefaultCommandPermissions,
   checkUserPermissions,
   checkBotPermissions,
-  auditPermissionCheck
+  auditPermissionCheck,
 };
