@@ -1,8 +1,14 @@
+
 import { Events } from "discord.js";
 import { logger, startupLog } from "../utils/logger.js";
 import config from "../config/application.js";
+import { loadPresence } from "../utils/presenceStorage.js";
 import { reconcileReactionRoleMessages } from "../services/reactionRoleService.js";
-import { reconcileTicketPanels, reconcileVerificationPanels, reconcileReactionRolePanelHealth } from "../services/panelHealthService.js";
+import {
+  reconcileTicketPanels,
+  reconcileVerificationPanels,
+  reconcileReactionRolePanelHealth
+} from "../services/panelHealthService.js";
 import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 
@@ -12,7 +18,23 @@ export default {
 
   async execute(client) {
     try {
-      client.user.setPresence(config.bot.presence);
+      let savedPresence = null;
+
+      try {
+        savedPresence = await loadPresence();
+      } catch (error) {
+        logger.warn("Could not load saved bot presence. Using default presence.", error);
+      }
+
+      const startupPresence = savedPresence || config.bot.presence;
+
+      await client.user.setPresence(startupPresence);
+
+      startupLog(
+        savedPresence
+          ? "Restored saved bot presence."
+          : "Using default bot presence."
+      );
 
       startupLog(`Ready! Logged in as ${client.user.tag}`);
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
